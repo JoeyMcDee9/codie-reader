@@ -161,7 +161,7 @@ class Code27Client {
         null,
         bridge != null
             ? "Can't reach the bridge. Check that the bridge PC is on and Codie Bridge is running."
-            : "Can't reach CODE27. Is Tailscale connected and the address correct?",
+            : "Can't reach CODE27. Check the address, and that your VPN is connected if you use one.",
         cause: e,
       );
     }
