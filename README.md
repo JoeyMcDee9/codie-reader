@@ -129,3 +129,7 @@ Ship the whole `Release` folder (the exe needs its DLLs and `data/`). The bridge
 
 ### Tests
 `flutter test` needs a host C compiler, because pdfrx compiles a small native helper for the test host. On Windows, install Visual Studio Build Tools with the "Desktop development with C++" workload. Android builds don't need this, since they use the NDK.
+
+## License
+
+[MIT](LICENSE)
