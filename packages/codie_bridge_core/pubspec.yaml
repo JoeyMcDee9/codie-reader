@@ -1,0 +1,17 @@
+name: codie_bridge_core
+description: Serverless remote access to a CODE27 through a home PC bridge (UPnP + BitTorrent DHT + pinned TLS). Shared by the phone app and the bridge.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  crypto: ^3.0.6
+  cryptography: ^2.7.0
+  basic_utils: ^5.8.2
+  xml: 7.2.0
+
+dev_dependencies:
+  test: ^1.25.0
+  convert: ^3.1.2

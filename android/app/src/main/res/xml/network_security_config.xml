@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Livehouse is reached over Tailscale, usually by a raw tailnet IP
+  (100.64.0.0/10) over plain HTTP. Tailscale already encrypts this traffic
+  end-to-end (WireGuard), but Android blocks cleartext by default and
+  domain-config cannot match IP ranges, so cleartext is permitted here.
+  If you serve the Livehouse over HTTPS (e.g. `tailscale serve` on a
+  *.ts.net name), you can flip cleartextTrafficPermitted to false.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
