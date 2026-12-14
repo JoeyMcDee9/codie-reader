@@ -42,8 +42,11 @@ class CompanionDock extends ConsumerWidget {
     return Material(
       color: scheme.surfaceContainerLow,
       shape: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
-      child: SafeArea(
-        top: false,
+      // Not SafeArea: its bottom padding drops to zero while the keyboard is
+      // open, which would resize the book and make the EPUB lose its page.
+      // viewPadding ignores the keyboard, so the dock never changes size.
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
         child: SizedBox(
           height: height,
           child: Padding(

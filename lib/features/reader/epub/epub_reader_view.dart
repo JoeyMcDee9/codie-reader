@@ -46,6 +46,39 @@ class _EpubReaderViewState extends State<EpubReaderView> implements BookReaderHa
   Timer? _guard;
   int _reloads = 0;
   bool _scriptInstalled = false;
+
+  /// Set once the book is on screen; the theme can only be applied after.
+  bool _bookLoaded = false;
+  bool _settled = false;
+  ColorScheme? _appliedScheme;
+
+  /// The viewer opens the saved position before it applies the font size;
+  /// the text then re-flows and the view ends up a page early. Once loading
+  /// has finished the layout is final, so going to the saved position again
+  /// shows the page that was open when the book was closed.
+  void _settleOnSavedPage() {
+    // onEpubLoaded can fire again later; settle only on first open, or it
+    // would pull the reader back here after every page turn.
+    if (_settled) return;
+    _settled = true;
+    final saved = widget.book.lastLocation;
+    if (saved == null || saved.isEmpty) return;
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      try {
+        _controller.display(cfi: saved);
+      } catch (_) {}
+    });
+  }
+
+  /// Applies [readerTheme]. The viewer resets the theme to plain colours at
+  /// the end of loading, dropping our CSS, so this runs after onEpubLoaded
+  /// and again whenever the app's colours change.
+  void _applyTheme(ColorScheme scheme) {
+    if (!_bookLoaded || scheme == _appliedScheme) return;
+    _appliedScheme = scheme;
+    unawaited(_controller.updateTheme(theme: readerTheme(scheme)).catchError((_) {}));
+  }
   bool _loadOk = false;
   int _ticks = 0;
   int _lastReloadTick = -100;
@@ -131,7 +164,10 @@ class _EpubReaderViewState extends State<EpubReaderView> implements BookReaderHa
         ? 'Chapter page ${loc.chapterPage}/${loc.chapterTotalPages} · $pct%'
         : '$pct% through the book';
     final position = ReaderPosition(
-      location: loc.startCfi,
+      // The page's end, not its start: the start position sits exactly on
+      // the boundary with the previous page, and reopening the book there
+      // shows the previous page. The end is always inside this page.
+      location: loc.endCfi.isNotEmpty ? loc.endCfi : loc.startCfi,
       label: label,
       progress: loc.progress,
       chapterEnded: chapterEnded,
@@ -146,7 +182,8 @@ class _EpubReaderViewState extends State<EpubReaderView> implements BookReaderHa
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    if (_bookLoaded) WidgetsBinding.instance.addPostFrameCallback((_) => _applyTheme(scheme));
     return EpubViewer(
       epubController: _controller,
       epubSource: _source,
@@ -156,9 +193,14 @@ class _EpubReaderViewState extends State<EpubReaderView> implements BookReaderHa
         flow: EpubFlow.paginated,
         snap: true,
         fontSize: 18,
-        theme: dark ? EpubTheme.dark() : EpubTheme.light(),
+        theme: readerTheme(scheme),
       ),
-      onEpubLoaded: () => widget.callbacks.onReady(this),
+      onEpubLoaded: () {
+        _bookLoaded = true;
+        _applyTheme(scheme);
+        _settleOnSavedPage();
+        widget.callbacks.onReady(this);
+      },
       onLocationsGenerated: widget.onLocationsGenerated,
       onRelocated: _onRelocated,
       onTouchDown: _edgeTap.down,
@@ -267,3 +309,32 @@ const epubFitScript = '''
   return 'installed';
 })()
 ''';
+
+/// The book's colours, forced over the book's own stylesheet.
+///
+/// Many EPUBs (all of Project Gutenberg's, for one) set
+/// `body { color: black; background-color: white }`. The viewer's built-in
+/// dark theme only sets the text colour, so those books came out as white
+/// text on a white page. Here the page is made transparent, so the reader's
+/// background shows through, and every element uses the theme's text colour.
+EpubTheme readerTheme(ColorScheme scheme) {
+  String css(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+  final text = css(scheme.onSurface);
+  return EpubTheme.custom(
+    backgroundDecoration: BoxDecoration(color: scheme.surface),
+    foregroundColor: scheme.onSurface,
+    customCss: {
+      'html, body': {
+        'background': 'transparent !important',
+        'background-color': 'transparent !important',
+        'color': '$text !important',
+      },
+      // Text in any element, except images and drawings, which keep theirs.
+      'body *:not(img):not(svg)': {
+        'color': 'inherit !important',
+        'background-color': 'transparent !important',
+      },
+      'a, a *': {'color': '${css(scheme.primary)} !important'},
+    },
+  );
+}
